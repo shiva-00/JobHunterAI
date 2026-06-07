@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>JobHunter AI</title>
+
+    <style>
+
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #121212;
+            color: white;
+            margin: 0;
+            padding: 30px;
+        }
+
+        h1 {
+            text-align: center;
+        }
+
+        button {
+            background: #0078d4;
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+
+        button:hover {
+            background: #005ea6;
+        }
+
+        .job-container {
+            margin-top: 25px;
+            display: grid;
+            grid-template-columns: repeat(auto-fill,minmax(350px,1fr));
+            gap: 20px;
+        }
+
+        .job-card {
+            background: #1e1e1e;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0px 4px 10px rgba(0,0,0,.3);
+            transition: 0.3s;
+        }
+
+        .job-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .company {
+            color: #bdbdbd;
+        }
+
+        .match {
+            font-size: 24px;
+            font-weight: bold;
+            margin-top: 10px;
+        }
+
+        .high {
+            color: #00e676;
+        }
+
+        .medium {
+            color: #ffd600;
+        }
+
+        .low {
+            color: #ff5252;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 5px 10px;
+            border-radius: 15px;
+            margin-top: 10px;
+            font-size: 14px;
+        }
+
+        .high-badge {
+            background: #00e676;
+            color: black;
+        }
+
+        .medium-badge {
+            background: #ffd600;
+            color: black;
+        }
+
+        .low-badge {
+            background: #ff5252;
+            color: white;
+        }
+
+        .skills {
+            margin-top: 15px;
+        }
+
+        .apply-btn {
+            display: inline-block;
+            margin-top: 15px;
+            text-decoration: none;
+            background: #0078d4;
+            color: white;
+            padding: 10px 15px;
+            border-radius: 8px;
+        }
+
+        .apply-btn:hover {
+            background: #005ea6;
+        }
+
+        #message{
+    color:#00e676;
+    margin-top:10px;
+    font-weight:bold;
+}
+
+    </style>
+</head>
+
+<body>
+
+    <h1>JobHunter AI</h1>
+
+    <input type="file" id="resumeFile">
+
+    <button onclick="uploadResume()">
+        Upload Resume
+    </button>
+    <button onclick="fetchJobs()">
+    Fetch Today's Jobs
+</button>
+    <button onclick="loadJobs()">
+        Find Matching Jobs
+    </button>
+    <button onclick="loadAppliedJobs()">
+    Applied Jobs
+</button>
+<button onclick="loadAllJobs()">
+    All Jobs
+</button>
+<button onclick="loadJobs()">
+    Match %
+</button>
+
+<button onclick="loadNewestJobs()">
+    Newest Jobs
+</button>
+<button onclick="loadLatestImport()">
+    Latest Import
+    <div style="color:#00ff88;">
+Showing latest imported jobs (20)
+</div>
+</button>
+
+
+<p id="message"></p>
+<h3 id="stats"></h3>
+
+    <div
+    id="results"
+    class="job-container"
+    style="
+        max-height:700px;
+        overflow-y:auto;">
+</div>
+
+    <script>
+
+        async function uploadResume() {
+            
+
+    const fileInput =
+        document.getElementById('resumeFile');
+
+    const file =
+        fileInput.files[0];
+
+    if (!file) {
+        alert('Please select a file');
+        return;
+    }
+
+    const formData =
+        new FormData();
+
+    formData.append('file', file);
+
+    const response =
+        await fetch(
+            '/api/resume/upload',
+            {
+                method: 'POST',
+                body: formData
+            });
+
+    const result =
+        await response.json();
+
+    document
+        .getElementById('message')
+        .innerText =
+        result.message;
+}
+async function fetchJobs()
+{
+    document
+        .getElementById('message')
+        .innerText =
+        'Fetching jobs... Please wait';
+
+    const response =
+        await fetch(
+            '/api/jobsearch/importjobs');
+
+    const result =
+        await response.json();
+
+    document
+    .getElementById('message')
+    .innerText =
+    `${result.importedJobs} jobs imported successfully`;
+
+loadStats();
+}
+async function markApplied(
+    jobTitle,
+    company,
+    applyUrl)
+{
+    const response =
+        await fetch(
+            "/api/jobsearch/markapplied",
+            {
+                method: "POST",
+                headers:
+                {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    jobTitle,
+                    company,
+                    applyUrl
+                })
+            });
+
+    const result =
+        await response.text();
+
+    const button =
+        document.getElementById(
+            `btn-${applyUrl}`);
+
+    button.innerText =
+        "Applied";
+
+    button.disabled = true;
+
+button.innerText = "Applied";
+button.style.background = "#00e676";
+button.style.color = "black";
+button.disabled = true;}
+async function loadStats()
+{
+    const response =
+        await fetch(
+            '/api/jobsearch/stats');
+
+    const stats =
+        await response.json();
+
+    document
+        .getElementById('stats')
+        .innerText =
+        `Total Jobs: ${stats.totalJobs}
+         | Today's Jobs: ${stats.todayJobs}`;
+}
+        async function loadJobs() {
+
+            const response =
+                await fetch('/api/jobsearch/matchjobs');
+
+            const jobs =
+                await response.json();
+
+            let html = '';
+
+            jobs.forEach(job => {
+
+                let badgeClass = 'low-badge';
+                let matchClass = 'low';
+
+                if (job.matchPercentage >= 80) {
+                    badgeClass = 'high-badge';
+                    matchClass = 'high';
+                }
+                else if (job.matchPercentage >= 50) {
+                    badgeClass = 'medium-badge';
+                    matchClass = 'medium';
+                }
+
+                html += `
+
+                    <div class="job-card">
+
+                        <h2>${job.jobTitle}</h2>
+
+                        <div class="company">
+                            ${job.company}
+                        </div>
+
+                        <div class="match ${matchClass}">
+                            ${job.matchPercentage}%
+                        </div>
+
+                        <div class="badge ${badgeClass}">
+                            ${job.matchLevel}
+                        </div>
+
+                        <div class="skills">
+                            <strong>Missing Skills:</strong>
+                            <br>
+                            ${job.missingSkills.length
+                                ? job.missingSkills.join(', ')
+                                : 'None'}
+                        </div>
+
+                        <a class="apply-btn"
+                           href="${job.applyUrl}"
+                           target="_blank">
+                            Apply Now
+                        </a>
+                        ${
+                            job.isApplied
+                            ?
+                            `<button disabled
+                                style="background:#00e676;color:black;">
+                                Applied
+                            </button>`
+                            :
+                            `<button
+                                onclick="
+                                    markApplied(
+                                        '${job.jobTitle}',
+                                        '${job.company}',
+                                        '${job.applyUrl}'
+                                    )">
+                                Mark Applied
+                            </button>`
+                        }
+
+                    </div>
+                `;
+            });
+
+            document.getElementById('results').innerHTML = html;
+        }
+        async function loadAppliedJobs()
+{
+    const response =
+        await fetch(
+            '/api/jobsearch/appliedjobs');
+
+    const jobs =
+        await response.json();
+
+    let html = '';
+
+    jobs.forEach(job =>
+    {
+        html += `
+        <div class="job-card">
+
+            <h2>${job.jobTitle}</h2>
+
+            <div class="company">
+                ${job.company}
+            </div>
+
+            <div class="skills">
+                Applied On:
+                <br>
+                ${new Date(
+                    job.appliedDate)
+                    .toLocaleDateString()}
+            </div>
+
+            <a class="apply-btn"
+               href="${job.applyUrl}"
+               target="_blank">
+                View Job
+            </a>
+
+        </div>
+        `;
+    });
+
+    document
+        .getElementById('results')
+        .innerHTML = html;
+}
+async function loadNewestJobs()
+{
+    const response =
+        await fetch(
+            '/api/job/newest');
+
+    const jobs =
+        await response.json();
+
+    let html = '';
+
+    jobs.forEach(job =>
+    {
+        html += `
+        <div class="job-card">
+
+            <h2>${job.title}</h2>
+
+            <div class="company">
+                ${job.company}
+            </div>
+
+            <div class="skills">
+                <strong>Posted:</strong>
+                <br>
+                ${job.postedDateText || "Unknown"}
+
+                <br><br>
+
+                <strong>Imported:</strong>
+                <br>
+                ${new Date(job.createdDate)
+                    .toLocaleString()}
+            </div>
+
+            <a class="apply-btn"
+               href="${job.applyUrl}"
+               target="_blank">
+                View Job
+            </a>
+
+        </div>
+        `;
+    });
+
+    document
+        .getElementById('results')
+        .innerHTML = html;
+}
+async function loadLatestImport()
+{
+    const response =
+        await fetch(
+            '/api/job/latest-import');
+
+    const jobs =
+        await response.json();
+
+    let html = '';
+
+    jobs.forEach(job =>
+    {
+        html += `
+        <div class="job-card">
+
+            <h2>${job.title}</h2>
+
+            <div class="company">
+                ${job.company}
+            </div>
+
+            <div class="skills">
+                <strong>Posted:</strong>
+                <br>
+                ${job.postedDateText || "Unknown"}
+
+                <br><br>
+
+                <strong>Imported:</strong>
+                <br>
+                ${new Date(job.createdDate)
+                    .toLocaleString()}
+            </div>
+
+            <a class="apply-btn"
+               href="${job.applyUrl}"
+               target="_blank">
+                View Job
+            </a>
+
+        </div>
+        `;
+    });
+
+    document
+        .getElementById('results')
+        .innerHTML = html;
+}
+async function loadAllJobs()
+{
+    const response =
+        await fetch(
+            '/api/job/all');
+
+    const jobs =
+        await response.json();
+
+    let html = '';
+
+    jobs.forEach(job =>
+    {
+        html += `
+        <div class="job-card">
+
+            <h2>${job.title}</h2>
+
+            <div class="company">
+                ${job.company}
+            </div>
+
+            <div class="skills">
+    <strong>Posted:</strong>
+    <br>
+    ${job.postedDateText || "Unknown"}
+
+    <br><br>
+
+    <strong>Imported:</strong>
+    <br>
+    ${new Date(job.createdDate)
+        .toLocaleString()}
+</div>
+
+            <a class="apply-btn"
+               href="${job.applyUrl}"
+               target="_blank">
+                View Job
+            </a>
+
+        </div>
+        `;
+    });
+
+    document
+        .getElementById('results')
+        .innerHTML = html;
+}
+        loadStats();
+
+    </script>
+
+</body>
+</html>
